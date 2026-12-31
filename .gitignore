@@ -1,0 +1,7 @@
+run/
+pseudo/*.UPF
+__pycache__/
+.DS_Store
+*.aux
+*.log
+report/*.out

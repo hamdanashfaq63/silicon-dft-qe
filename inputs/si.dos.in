@@ -1,0 +1,8 @@
+&DOS
+  prefix = 'si'
+  outdir = './out'
+  fildos = 'si.dos.dat'
+  Emin   = -8.0
+  Emax   = 16.0
+  DeltaE = 0.01
+/

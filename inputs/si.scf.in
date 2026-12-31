@@ -1,0 +1,28 @@
+&CONTROL
+  calculation = 'scf'
+  prefix      = 'si'
+  outdir      = './out'
+  pseudo_dir  = './'
+  tprnfor     = .true.
+  tstress     = .true.
+/
+&SYSTEM
+  ibrav       = 2
+  celldm(1)   = 10.334826    ! optimized: 10.26 * 2 * 0.503646503
+  nat         = 2
+  ntyp        = 1
+  ecutwfc     = 30
+  ecutrho     = 240
+  occupations = 'fixed'
+  nbnd        = 12
+/
+&ELECTRONS
+  conv_thr    = 1.0d-10
+/
+ATOMIC_SPECIES
+  Si  28.0855  Si.pbe-n-rrkjus_psl.1.0.0.UPF
+ATOMIC_POSITIONS crystal
+  Si  0.00  0.00  0.00
+  Si  0.25  0.25  0.25
+K_POINTS automatic
+  10 10 10 0 0 0
