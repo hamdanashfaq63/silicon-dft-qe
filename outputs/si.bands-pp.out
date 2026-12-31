@@ -1,5 +1,5 @@
 
-     Program BANDS v.7.6 starts on 26Dec2026 at 10:39:48 
+     Program BANDS v.7.6 starts on 26Dec2026 at 14:39:29 
 
      This program is part of the open-source Quantum ESPRESSO suite
      for quantum simulation of materials; please cite
@@ -10,13 +10,12 @@
      in publications or presentations arising from this work. More details at
      http://www.quantum-espresso.org/quote
 
-     Parallel version (MPI & OpenMP), running on       2 processor cores
-     Number of MPI processes:                 2
-     Threads/MPI process:                     1
+     Parallel version (MPI & OpenMP), running on      14 processor cores
+     Number of MPI processes:                 1
+     Threads/MPI process:                    14
 
      MPI processes distributed on     1 nodes
-     R & G space division:  proc/nbgrp/npool/nimage =       2
-     7393 MiB available memory on the printing compute node when the environment starts
+     0 MiB available memory on the printing compute node when the environment starts
 
 
      Reading xml data from directory:
@@ -30,11 +29,9 @@
      Please, verify this is what you really want
 
 
-     Parallelization info
+     G-vector sticks info
      --------------------
      sticks:   dense  smooth     PW     G-vecs:    dense   smooth      PW
-     Min         438     219     69                 8630     3091     533
-     Max         439     220     70                 8631     3092     534
      Sum         877     439    139                17261     6183    1067
 
      Using Slab Decomposition
@@ -52,10 +49,10 @@
      Plottable bands (eV) written to file si.bands.dat.gnu
      Bands written to file si.bands.dat
 
-     BANDS        :      0.37s CPU      0.41s WALL
+     BANDS        :      0.77s CPU      0.99s WALL
 
 
-   This run was terminated on:  10:39:48  26Dec2026            
+   This run was terminated on:  14:39:30  26Dec2026            
 
 =------------------------------------------------------------------------------=
    JOB DONE.
