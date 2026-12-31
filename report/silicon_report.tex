@@ -1,0 +1,236 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\titlespacing*{\section}{0pt}{1.4ex plus 0.4ex}{0.6ex}
+\titlespacing*{\subsection}{0pt}{1.0ex plus 0.3ex}{0.4ex}
+\setlength{\textfloatsep}{12pt}
+\setlength{\intextsep}{8pt}
+\graphicspath{{../figures/}}
+
+\newcommand{\question}[1]{\textbf{#1}\ }
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{Structural Relaxation and Electronic Structure of Silicon\\[0.2em] Using Quantum ESPRESSO}}\\[0.6em]
+    {\large Hamdan Ashfaq}\\[0.2em]
+    {Mini-project for Prof.\ Mehmet Dogan}\\[0.2em]
+    {December 27, 2026}
+\end{center}
+
+\section{Silicon structure}
+
+Silicon has the diamond structure, which is an fcc Bravais lattice with a two-atom basis. The lattice is only a set of points in space. The basis is what we place at every point, here one Si at $(0,0,0)$ and one at $(\tfrac14,\tfrac14,\tfrac14)$ in crystal coordinates.
+
+The conventional cubic cell contains $8\times\tfrac18 = 1$ lattice point from its corners and $6\times\tfrac12 = 3$ from its faces, so 4 in total. With two atoms per point this gives 8 atoms. The primitive cell contains exactly one lattice point, so it has 2 atoms and a quarter of the volume. Both cells describe the same crystal.
+
+I used the primitive cell because it is cheaper. It has 8 valence electrons instead of 32, so only 4 occupied bands instead of 16, and about a quarter of the plane waves. The band structure is also easier to read, because the bands of the larger cell would be folded on top of each other.
+
+\section{Method and parameters}
+
+All calculations use density functional theory in Quantum ESPRESSO 7.6 \cite{qe2009,qe2017,qe2020} with the PBE functional \cite{pbe}. In a self-consistent (SCF) calculation, we start from a guess for the electron density, build the Kohn-Sham Hamiltonian from it, solve for the lowest states, and compute a new density from them. This repeats until the density stops changing. Two settings, listed in Table~\ref{tab:params}, control the accuracy. The plane-wave cutoff sets how many plane waves describe each wavefunction, and the $k$-point grid sets how finely we sample the Brillouin zone.
+
+\begin{table}[ht]
+\centering
+\caption{Pseudopotential and calculation parameters.}
+\label{tab:params}
+\begin{tabular}{ll}
+\toprule
+Pseudopotential file & \texttt{Si.pbe-n-rrkjus\_psl.1.0.0.UPF} \cite{pslibrary} \\
+Functional and type & PBE, ultrasoft, with nonlinear core correction \\
+Recommended cutoffs \cite{sssp} & \texttt{ecutwfc} 30 Ry, \texttt{ecutrho} 240 Ry (SSSP library), both used here \\
+$k$-point grid & $10\times10\times10$ (relaxation, SCF), $16\times16\times16$ (DOS) \\
+Occupations & \texttt{fixed}, and \texttt{tetrahedra} for the DOS \\
+Cell & \texttt{ibrav = 2}, \texttt{nat = 2}, \texttt{nbnd = 12} after the relaxation \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The header of the pseudopotential file itself suggests 44 and 175 Ry. I used the SSSP values, and the test in Section~\ref{sec:conv} supports the 30 Ry cutoff.
+
+I ran the convergence tests, the relaxation and the final SCF on \texttt{qe-interface}. The DOS and band calculations need the saved density of the SCF run, and I could not find a way to link two jobs there, so I ran those on my laptop with the same QE version. I first repeated the SCF on the laptop and got the same total energy, $-22.83994669$ Ry.
+
+\section{Convergence}\label{sec:conv}
+
+I compared the recommended cutoff with values 20\% below and above it on an $8\times8\times8$ grid, and then three $k$-point grids at 30 Ry. In both cases \texttt{ecutrho} was 8 times \texttt{ecutwfc}. Table~\ref{tab:conv} and Figure~\ref{fig:conv} give the energy per atom relative to the most accurate run of each set.
+
+\begin{table}[ht]
+\centering
+\caption{Convergence of the total energy at the starting lattice constant of 10.26 bohr.}
+\label{tab:conv}
+\begin{tabular}{cccc}
+\toprule
+\texttt{ecutwfc} (Ry) & $k$-point grid & Total energy (Ry per cell) & Difference (meV per atom) \\
+\midrule
+24 & $8\times8\times8$ & $-22.83864916$ & 4.97 \\
+30 & $8\times8\times8$ & $-22.83929159$ & 0.60 \\
+36 & $8\times8\times8$ & $-22.83937983$ & 0 \\
+\midrule
+30 & $6\times6\times6$ & $-22.83781539$ & 11.63 \\
+30 & $8\times8\times8$ & $-22.83929159$ & 1.59 \\
+30 & $10\times10\times10$ & $-22.83952499$ & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=5.0in]{si_convergence.png}
+\caption{Energy per atom relative to the best run in each set. The shaded band is the 2 meV target.}
+\label{fig:conv}
+\end{figure}
+
+Raising the cutoff from 30 to 36 Ry changes the energy by only 0.60 meV per atom, so 30 Ry is enough, while 24 Ry is not. The $8\times8\times8$ grid is within the target at 1.59 meV per atom. I used $10\times10\times10$ for everything after this, since it is safer and the runs still take only seconds.
+
+\section{Variable-cell relaxation}
+
+I relaxed the cell with \texttt{vc-relax} at a target pressure of 0 kbar, using \texttt{cell\_dofree = 'ibrav'} so that the cell stays fcc and only its size can change. The run converged in 3 BFGS steps and finished with \texttt{JOB DONE}. The pressure started at 20.35 kbar, which means the starting cell was too small for PBE, and the cell expanded until the pressure was close to zero.
+
+QE prints the final cell vectors in units of the starting lattice parameter. For \texttt{ibrav = 2} each nonzero component is half the cubic lattice constant, so
+\[
+a = 10.26 \times 2 \times 0.503646475 = 10.3348 \text{ bohr} = 5.469 \text{ \AA}, \qquad
+d_{\text{Si-Si}} = \frac{\sqrt{3}}{4}\,a = 2.368 \text{ \AA}.
+\]
+
+\begin{table}[ht]
+\centering
+\caption{Relaxation results.}
+\label{tab:relax}
+\begin{tabular}{lcc}
+\toprule
+ & This work & Reference \\
+\midrule
+Starting lattice parameter & 10.26 bohr (5.429 \AA) & \\
+Optimized lattice parameter & 10.3348 bohr (5.469 \AA) & 5.431 \AA\ exp.\ \cite{codata}, 5.472 \AA\ PBE \cite{janke} \\
+Change from the starting value & $+0.73\%$ & \\
+Nearest-neighbor distance & 2.368 \AA & 2.352 \AA\ (from exp.\ $a$) \\
+Final pressure & 0.08 kbar & threshold 0.1 kbar \\
+Largest residual force & 0.000000 Ry/bohr & threshold $10^{-4}$ Ry/bohr \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:relax} gives all the results. The lattice constant is 0.70\% larger than experiment, and it agrees with a published PBE value to within 0.003 \AA. PBE is known to give slightly large lattice constants, so this is what I expected.
+
+\question{Why did the atoms not move?} Each Si atom sits at the center of a regular tetrahedron formed by its four neighbors. A net force would have to point in some direction, but the symmetry treats the four bond directions equally, so the force has to be zero. The fractional coordinates therefore stay at 0 and $\tfrac14$, and the only thing left to optimize is the lattice parameter.
+
+After the relaxation I ran a new SCF calculation at $a = 10.334826$ bohr. This is needed because the plane-wave basis during the relaxation is the one chosen for the starting cell. The new run gave $-22.83994669$ Ry, and its density is the starting point for the DOS and the bands.
+
+\section{Density of states}
+
+I ran an NSCF calculation on an unshifted $16\times16\times16$ grid with the tetrahedron method, followed by \texttt{dos.x}. Figure~\ref{fig:dos} shows the result with the valence-band maximum at 0 eV.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=4.6in]{si_dos.png}
+\caption{Density of states of silicon. The zero of energy is the valence-band maximum.}
+\label{fig:dos}
+\end{figure}
+
+The valence states cover about 11.8 eV. The DOS is zero from 0 to about 0.625 eV, which is the band gap.
+
+\section{Band structure and the Brillouin zone}
+
+I uploaded the optimized structure to SeeK-path \cite{seekpath,spglib}. It identified the space group $Fd\bar{3}m$ and suggested the path $\Gamma$-X-U$|$K-$\Gamma$-L-W-X, which I used (Figure~\ref{fig:bands}, left).
+
+SeeK-path standardizes the input cell, and its primitive vectors are not the ones QE uses for \texttt{ibrav = 2}. The $k$-points it returns are scaled (crystal) coordinates of its own cell, so they are written in a different reciprocal basis from the one that \texttt{crystal\_b} uses in my input. To convert them, I went through Cartesian coordinates, which do not depend on the choice of primitive vectors. If $\mathbf{k}$ is in units of $2\pi/a$ and the QE lattice vectors $\mathbf{a}_i$ are in units of $a$, then the crystal coordinates are
+\[
+k_i = \mathbf{a}_i\cdot\mathbf{k}, \qquad
+\mathbf{a}_1 = \tfrac12(-1,0,1),\quad \mathbf{a}_2 = \tfrac12(0,1,1),\quad \mathbf{a}_3 = \tfrac12(-1,1,0).
+\]
+
+\begin{table}[ht]
+\centering
+\caption{The same high-symmetry points in the three coordinate systems. $\Gamma$ is $(0,0,0)$ in all of them.}
+\label{tab:kpts}
+\begin{tabular}{cccc}
+\toprule
+Point & SeeK-path (scaled) & Cartesian ($2\pi/a$) & QE \texttt{crystal\_b} \\
+\midrule
+X & $(0.5,\ 0,\ 0.5)$ & $(0,\ 1,\ 0)$ & $(0,\ 0.5,\ 0.5)$ \\
+U & $(0.625,\ 0.25,\ 0.625)$ & $(0.25,\ 1,\ 0.25)$ & $(0,\ 0.625,\ 0.375)$ \\
+K & $(0.375,\ 0.375,\ 0.75)$ & $(0.75,\ 0.75,\ 0)$ & $(-0.375,\ 0.375,\ 0)$ \\
+L & $(0.5,\ 0.5,\ 0.5)$ & $(0.5,\ 0.5,\ 0.5)$ & $(0,\ 0.5,\ 0)$ \\
+W & $(0.5,\ 0.25,\ 0.75)$ & $(0.5,\ 1,\ 0)$ & $(-0.25,\ 0.5,\ 0.25)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The number of points on each segment is proportional to its length, with 40 intervals from $\Gamma$ to X, so the spacing is nearly uniform along the path. As a check, \texttt{bands.x} prints the high-symmetry points in Cartesian form, and they match the third column of Table~\ref{tab:kpts}.
+
+\begin{figure}[ht]
+\centering
+\begin{minipage}[c]{0.33\textwidth}
+\centering
+\includegraphics[width=1.7in]{seekpath_bz.png}\\[0.2em]
+\includegraphics[width=2.1in]{si_brillouin_zone.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.66\textwidth}
+\centering
+\includegraphics[width=4.2in]{si_bands.png}
+\end{minipage}
+\caption{Left: first Brillouin zone from SeeK-path (top) and the path I used, drawn in the same zone from another angle (bottom). Right: PBE band structure along this path. The shaded strip is the band gap.}
+\label{fig:bands}
+\end{figure}
+
+\section{Interpretation}
+
+\textbf{Type of material.} Silicon is a semiconductor. The four valence bands are full, and a gap separates them from the empty conduction bands.
+
+\textbf{Band gap.} The valence-band maximum is at $\Gamma$. The conduction-band minimum is on the $\Gamma$-X line, at 85\% of the way to X. The two are at different $k$-points, so the gap is indirect, and its value is 0.611 eV. The direct gap at $\Gamma$ is much larger, 2.55 eV. An electron crossing the indirect gap has to change its crystal momentum as well as its energy. A photon carries almost no momentum on this scale, so a phonon has to supply it.
+
+\textbf{DOS and bands.} The zero-DOS region (about 0.625 eV) is slightly wider than the gap from the bands (0.611 eV). The reason is the grid. Along $\Gamma$-X the $16\times16\times16$ mesh has points at 0.750 and 0.875 of the distance to X, so it misses the minimum at 0.85.
+
+\textbf{Comparison with experiment.} The measured gap is 1.17 eV at low temperature \cite{bludau}, so PBE gives about half of it. The direct gap is also too small, 2.55 eV against 3.38 eV \cite{ponce}. This does not mean the calculation failed. The gap in a band plot is a difference of Kohn-Sham eigenvalues, and these are not the true energies for adding or removing an electron. In exact DFT the exchange-correlation potential jumps by a constant when an electron is added across the gap (the derivative discontinuity), and this jump is part of the real gap \cite{perdew}. A semilocal functional like PBE does not have it. PBE also does not fully cancel the interaction of an electron with itself, which makes states too spread out and lowers the gap further.
+
+\subsection*{Brillouin zone questions}
+
+\question{1. Why a uniform mesh for SCF and DOS, but a line for the bands?} The density, the total energy and the DOS are integrals over the whole Brillouin zone, so every region has to be sampled evenly. A band structure shows how the energies change along chosen directions, and a line is enough for that. A DOS computed from the line would be wrong, because the line leaves out almost all of the zone.
+
+\question{2. Why can two sources give different coordinates for the same label?} The label names a point in the zone, while the numbers depend on the basis. They change with the choice of primitive vectors, with crystal or Cartesian units, and with which of several symmetry-equivalent points was picked. Table~\ref{tab:kpts} is an example of this.
+
+\question{3. What goes wrong if a conventional-cell path is used without transforming it?} QE would read the numbers in the primitive reciprocal basis and compute different points, without any error message. For example, X is $(0,1,0)$ in conventional cubic coordinates. Read as \texttt{crystal\_b}, this is $\mathbf{b}_2$, a full reciprocal lattice vector, which is equivalent to $\Gamma$. K would land halfway between $\Gamma$ and X. The plot would still look smooth, but the labels and the gap could be wrong.
+
+\question{4. Does a high-symmetry band plot guarantee the true band extrema?} No. It only checks the chosen lines, and an extremum can be anywhere in the zone. Silicon already shows part of the problem, because its conduction minimum is not at any labeled point. A dense uniform mesh is a better check. My $16\times16\times16$ mesh has no states inside the 0.611 eV gap, which supports the result, but a finite mesh does not prove it either.
+
+\section{Approximations and sources of error}
+
+The largest error comes from the PBE functional. It gives a lattice constant 0.70\% too large and about half of the measured gap. A hybrid functional such as HSE should give a better gap.
+
+The numerical errors are much smaller. The convergence tests put the cutoff error at about 0.6 meV per atom and the $k$-point error at no more than about 1.6 meV per atom, relative to the finest settings tested.
+
+The pseudopotential replaces the core electrons, so they do not respond to the crystal. The calculation has no atomic vibrations, while the measured lattice constant is for room temperature. Spin-orbit coupling is also not included, and it would split the valence-band maximum at $\Gamma$ slightly.
+
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{0pt}
+\bibitem{qe2009} P. Giannozzi et al., \textit{J. Phys.: Condens. Matter} \textbf{21}, 395502 (2009).
+\bibitem{qe2017} P. Giannozzi et al., \textit{J. Phys.: Condens. Matter} \textbf{29}, 465901 (2017).
+\bibitem{qe2020} P. Giannozzi et al., \textit{J. Chem. Phys.} \textbf{152}, 154105 (2020).
+\bibitem{pbe} J. P. Perdew, K. Burke, and M. Ernzerhof, \textit{Phys. Rev. Lett.} \textbf{77}, 3865 (1996).
+\bibitem{pslibrary} A. Dal Corso, \textit{Comput. Mater. Sci.} \textbf{95}, 337 (2014).
+\bibitem{sssp} G. Prandini, A. Marrazzo, I. E. Castelli, N. Mounet, and N. Marzari, \textit{npj Comput. Mater.} \textbf{4}, 72 (2018).
+\bibitem{codata} E. Tiesinga, P. J. Mohr, D. B. Newell, and B. N. Taylor, \textit{Rev. Mod. Phys.} \textbf{93}, 025010 (2021).
+\bibitem{janke} S. M. Janke, M. Rossi, S. V. Levchenko, S. Kokott, M. Scheffler, and V. Blum, \textit{Electron. Struct.} \textbf{2}, 035002 (2020).
+\bibitem{seekpath} Y. Hinuma, G. Pizzi, Y. Kumagai, F. Oba, and I. Tanaka, \textit{Comput. Mater. Sci.} \textbf{128}, 140 (2017).
+\bibitem{spglib} A. Togo, K. Shinohara, and I. Tanaka, \textit{Sci. Technol. Adv. Mater. Methods} \textbf{4}, 2384822 (2024).
+\bibitem{bludau} W. Bludau, A. Onton, and W. Heinke, \textit{J. Appl. Phys.} \textbf{45}, 1846 (1974).
+\bibitem{ponce} S. Ponc\'e, Y. Gillet, J. Laflamme Janssen, A. Marini, M. Verstraete, and X. Gonze, \textit{J. Chem. Phys.} \textbf{143}, 102813 (2015), and the experimental values cited there.
+\bibitem{perdew} J. P. Perdew and M. Levy, \textit{Phys. Rev. Lett.} \textbf{51}, 1884 (1983).
+\end{thebibliography}
+
+\end{document}
